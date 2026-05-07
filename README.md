@@ -1,8 +1,8 @@
 # Smart Kumbh Management System
 
-A MySQL-based event management database designed for Kumbh Mela-scale operations — handling pilgrim registration, accommodation booking, hospital and emergency services, vendor logistics, and incident reporting in a single integrated relational system.
+An Oracle-based event management database designed for Kumbh Mela-scale operations — handling pilgrim registration, accommodation booking, hospital and emergency services, vendor logistics, and incident reporting in a single integrated relational system.
 
-> Built as a 3-person team project for the Database Management Systems course at Thapar Institute.
+> Built as a 3-person team project for UCS310 — Database Management Systems at Thapar Institute.
 
 ---
 
@@ -10,70 +10,81 @@ A MySQL-based event management database designed for Kumbh Mela-scale operations
 
 The Kumbh Mela is one of the largest human gatherings on Earth — tens of millions of pilgrims, thousands of camps, hospitals, vendors, and emergency services operating in parallel over weeks. Coordinating this manually or in disconnected systems leads to overbookings, lost incident reports, and inventory chaos.
 
-This project explores a unified database architecture that handles the full operational stack — registration through reporting — with automated business logic baked in at the database layer.
+This project explores a unified Oracle database architecture that handles the full operational stack — registration through reporting — with automated business logic baked in at the database layer using PL/SQL.
 
 ## Architecture Overview
 
-**18-table normalized relational schema** organized across 5 functional domains:
+**19-table normalized relational schema** organized across 5 functional domains:
 
 | Domain | Coverage |
 |---|---|
-| **Pilgrim Management** | Registration, identity verification, party grouping |
-| **Accommodation** | Camp inventory, bed allocation, check-in/out lifecycle |
+| **Pilgrim Management** | Registration, identity verification, pilgrimage tracking |
+| **Accommodation** | Camp/tent inventory, bed allocation, check-in/out lifecycle |
 | **Hospital Services** | Patient admission, doctor assignments, treatment records |
-| **Emergency Response** | Incident reporting, severity classification, resolution tracking |
-| **Vendor & Logistics** | Vendor registration, supply chain, resource distribution |
+| **Emergency Response** | Incident reporting, severity classification, lost & found |
+| **Vendor & Logistics** | Vendor registration, pilgrim purchases, transportation |
 
 ## Engineering Highlights
 
-### Automated Business Logic via Triggers
+### Automated Business Logic via PL/SQL Triggers
 
-Four database triggers handle inventory and booking state transitions automatically — no application-level coordination required:
+Five triggers handle inventory, audit, and identity automation — no application-level coordination required:
 
-- **Auto-decrement** available beds on check-in
-- **Auto-restore** beds on check-out
-- **Overbooking prevention** via `SIGNAL SQLSTATE` raising errors before invalid state can be persisted
-- **Audit logging** on critical operations
+- **`trg_bed_checkin`** — auto-decrements available beds and prevents overbookings via `RAISE_APPLICATION_ERROR`
+- **`trg_bed_checkout`** — auto-restores bed availability on check-out
+- **`trg_pilgrim_registered`** — logs new registrations to the activity audit table
+- **`trg_high_incident_log`** — captures high-severity incidents in real-time for admin escalation
+- **`trg_activity_log_id`** — auto-generates activity log IDs from a sequence
 
-### ACID-Safe Stored Procedures
+### Stored Procedures with Transaction Safety
 
-Four stored procedures wrap multi-step operations in `START TRANSACTION` / `COMMIT` / `ROLLBACK` blocks — guaranteeing consistency even under concurrent operations.
+Six PL/SQL stored procedures encapsulate multi-step operations with consistent error handling:
 
-### Reporting & Audit Layer
+- `sp_register_pilgrim`, `sp_file_incident`, `sp_checkout_pilgrim` — write operations
+- `sp_show_pilgrim_stays`, `sp_show_high_incidents`, `sp_doctor_workload` — cursor-based reporting
 
-- **4 reporting views** for live operational visibility (high-priority unresolved incidents, real-time bed availability, vendor performance, etc.)
-- **2 user-defined functions** for repeatable computations
-- **Cursor-based audit pipeline** with exception handling for batch reconciliation
+### User-Defined Functions
+
+- `fn_incident_count(station_id)` — incident count by police station
+- `fn_available_beds(tent_id)` — real-time bed availability per tent
+- `fn_total_spent(pilgrim_id)` — aggregate spend per pilgrim across vendors
+
+### Sequences
+
+Oracle sequences (e.g., `seq_activity_log`) drive auto-incrementing audit IDs — the Oracle equivalent of MySQL's `AUTO_INCREMENT`.
 
 ## Files
 
-- `smart_kumbh_schema.sql` — Complete schema: tables, triggers, procedures, functions, views
+- `smart_kumbh_oracle.sql` — Complete Oracle schema: 19 tables, 5 triggers, 6 procedures, 3 functions, sequences, and seed data
 - `README.md` — This file
 
 ## How to Run
 
-**1. Install MySQL** (8.0+ recommended).
+**1. Install Oracle Database** (Oracle XE 21c+ recommended for free local development) and **SQL Developer** as the client.
 
-**2. Load the schema:**
-```bash
-mysql -u root -p < smart_kumbh_schema.sql
+**2. Create or log into a target schema/user.**
+
+**3. Run the script:**
+```sql
+-- In SQL Developer: open smart_kumbh_oracle.sql → run as script (F5)
+@smart_kumbh_oracle.sql
 ```
 
-This creates the database, all 18 tables, triggers, stored procedures, functions, and views in a single execution.
+The script handles drop/create idempotency for re-deployment via `EXECUTE IMMEDIATE` blocks at the top.
 
-**3. Verify installation:**
+**4. Verify installation:**
 ```sql
-USE smart_kumbh;
-SHOW TABLES;
-SHOW TRIGGERS;
-SHOW PROCEDURE STATUS WHERE Db = 'smart_kumbh';
+SELECT table_name FROM user_tables;
+SELECT trigger_name FROM user_triggers;
+SELECT object_name, object_type FROM user_objects WHERE object_type IN ('PROCEDURE','FUNCTION');
 ```
 
 ## Future Improvements
 
-- Add seed data scripts with realistic Kumbh-scale volume for stress testing
-- Build a REST API layer (Flask/FastAPI) over the database
-- Add indexing strategy documentation for high-traffic queries
+- Add seed-data scripts at realistic Kumbh-scale volume for stress testing
+- Build a REST API layer (Spring Boot or FastAPI with cx_Oracle) over the database
+- Add indexing strategy documentation and EXPLAIN PLAN analysis for high-traffic queries
+- Migrate critical procedures to use bulk processing (`BULK COLLECT` / `FORALL`) for high-volume inserts
 
 ## Team
 
@@ -81,4 +92,4 @@ SHOW PROCEDURE STATUS WHERE Db = 'smart_kumbh';
 - Dhrity Bansal
 - Sarthak Kaushik
 
-Built for the Database Management Systems course, Thapar Institute (2024–25).
+Built for UCS310 — Database Management Systems, Thapar Institute (2024–25).
